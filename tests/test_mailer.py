@@ -154,6 +154,32 @@ class CompositionTests(unittest.TestCase):
         self.assertIsNone(mailer.resolve_mailbox(EmailMessage()))
 
 
+class SMTPTransportTests(unittest.TestCase):
+    def test_smtp_transport_adds_forward_marker(self):
+        from unittest import mock
+
+        from app.config import Settings
+
+        msg = EmailMessage()
+        msg["From"] = "toyota@example.com"
+        msg["To"] = "a@example.net"
+        transport = mailer.smtp_transport(
+            Settings.for_tests(
+                postfix_forward_token="shared-token-0123456789abcdef012345"
+            )
+        )
+
+        with mock.patch.object(mailer.smtplib, "SMTP") as smtp_factory:
+            smtp_factory.return_value.__enter__().send_message.return_value = None
+            transport(msg)
+
+        self.assertEqual(
+            msg["X-Relayer-Forward"],
+            "shared-token-0123456789abcdef012345",
+        )
+        smtp_factory.return_value.__enter__().send_message.assert_called_once_with(msg)
+
+
 if __name__ == "__main__":
     unittest.main()
 

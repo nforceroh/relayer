@@ -23,8 +23,32 @@ class ConfigTests(unittest.TestCase):
 
         self.assertIn("INGEST_TOKEN", str(ctx.exception))
 
-    def test_defaults_applied_for_optional_values(self):
+    def test_missing_forward_token_raises_at_startup(self):
         env = {"DB_USER": "relayer", "INGEST_TOKEN": "tok"}
+        with mock.patch.dict(config.os.environ, env, clear=True):
+            with self.assertRaises(config.ConfigError) as ctx:
+                config.load()
+
+        self.assertIn("POSTFIX_FORWARD_TOKEN", str(ctx.exception))
+
+    def test_short_forward_token_raises_at_startup(self):
+        env = {
+            "DB_USER": "relayer",
+            "INGEST_TOKEN": "tok",
+            "POSTFIX_FORWARD_TOKEN": "too-short",
+        }
+        with mock.patch.dict(config.os.environ, env, clear=True):
+            with self.assertRaises(config.ConfigError) as ctx:
+                config.load()
+
+        self.assertIn("POSTFIX_FORWARD_TOKEN", str(ctx.exception))
+
+    def test_defaults_applied_for_optional_values(self):
+        env = {
+            "DB_USER": "relayer",
+            "INGEST_TOKEN": "tok",
+            "POSTFIX_FORWARD_TOKEN": "test-forward-token-0123456789abcdef012345",
+        }
         with mock.patch.dict(config.os.environ, env, clear=True):
             settings = config.load()
 
@@ -33,6 +57,10 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(settings.db_database, "mail")
         self.assertEqual(settings.postfix_host, "postfix")
         self.assertEqual(settings.postfix_port, 25)
+        self.assertEqual(
+            settings.postfix_forward_token,
+            "test-forward-token-0123456789abcdef012345",
+        )
         self.assertEqual(settings.admin_user, "admin")
         self.assertIsNone(settings.admin_pass)
         self.assertEqual(settings.secret_key, "change-me-in-production")
@@ -51,6 +79,7 @@ class ConfigTests(unittest.TestCase):
             "SECRET_KEY": "real-secret",
             "POSTFIX_HOST": "relay.internal",
             "POSTFIX_PORT": "587",
+            "POSTFIX_FORWARD_TOKEN": "prod-forward-token-0123456789abcdef012345",
             "LOG_LEVEL": "DEBUG",
         }
         with mock.patch.dict(config.os.environ, env, clear=True):
@@ -61,13 +90,22 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(settings.db_database, "maildb")
         self.assertEqual(settings.postfix_host, "relay.internal")
         self.assertEqual(settings.postfix_port, 587)
+        self.assertEqual(
+            settings.postfix_forward_token,
+            "prod-forward-token-0123456789abcdef012345",
+        )
         self.assertEqual(settings.admin_user, "boss")
         self.assertEqual(settings.admin_pass, "secret")
         self.assertEqual(settings.secret_key, "real-secret")
         self.assertTrue(settings.debug_smtp)
 
     def test_invalid_db_port_raises_at_startup(self):
-        env = {"DB_USER": "relayer", "INGEST_TOKEN": "tok", "DB_PORT": "not-a-number"}
+        env = {
+            "DB_USER": "relayer",
+            "INGEST_TOKEN": "tok",
+            "POSTFIX_FORWARD_TOKEN": "test-forward-token-0123456789abcdef012345",
+            "DB_PORT": "not-a-number",
+        }
         with mock.patch.dict(config.os.environ, env, clear=True):
             with self.assertRaises(config.ConfigError):
                 config.load()

@@ -39,7 +39,8 @@ Inbound mail  --->  LMTP delivery into real mailbox
                     /         web UI (Basic Auth) to manage recipients
                         |
                         +--> MySQL: forward_recipients table
-                        +--> Postfix (or MailHog locally) :25 for outbound
+                        +--> Postfix (or MailHog locally) :25 for outbound;
+                             Relayer marks only composed forwards
 ```
 
 Key point: Sieve is unconditional and identical for every mailbox on the
@@ -281,15 +282,25 @@ are configured.
 | `DB_PASSWORD` | Relayer | Password for `DB_USER` | *(none -- must be set via Secret)* |
 | `POSTFIX_HOST` | Relayer | Where to send outbound forwards | `postfix` |
 | `POSTFIX_PORT` | Relayer | SMTP port on that host | `25` |
+| `POSTFIX_FORWARD_TOKEN` | Relayer + Postfix | Shared secret marking only Relayer-composed forwards | *(none -- must be set via Secret and Postfix environment)* |
 | `ADMIN_USER` | Relayer | Web UI Basic Auth username | `admin` |
 | `ADMIN_PASS` | Relayer | Web UI Basic Auth password | *(none -- must be set via Secret)* |
-| `LOG_LEVEL` | Relayer | Set to `DEBUG` to log `/ingest` auth-check details (header lengths/tails, never the full token) and the raw SMTP conversation | `INFO` |
+| `LOG_LEVEL` | Relayer | Set to `DEBUG` for `/ingest` auth-check details (header lengths/tails, never full tokens) and outbound SMTP metadata | `INFO` |
 | `INGEST_TOKEN` | Relayer + Dovecot script | Shared bearer token authorizing `/ingest` calls | *(none -- must be set via Secret)* |
 | `SECRET_KEY` | Relayer | Flask session/flash-message signing key | *(none -- must be set via Secret)* |
 
+Set `POSTFIX_FORWARD_TOKEN` to a high-entropy value of at least 32
+alphanumeric, underscore, or hyphen characters, and configure the exact
+same value as Postfix's `EXTERNAL_FORWARD_MARKER_TOKEN`. Generate one with
+`openssl rand -hex 32`. Postfix strips the marker before relaying the
+message, so the token is not exposed to the external recipient.
+Relayer deliberately does not log the raw SMTP conversation because it
+contains this shared marker.
+
 If `ADMIN_PASS` or `INGEST_TOKEN` are unset, Relayer refuses those routes
 with `503` rather than falling back to an insecure default -- check pod
-logs if either returns `503` unexpectedly.
+logs if either returns `503` unexpectedly. Relayer also fails startup if
+`POSTFIX_FORWARD_TOKEN` is missing or does not meet the minimum format.
 
 ## Day-to-day use
 

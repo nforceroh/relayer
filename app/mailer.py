@@ -123,21 +123,17 @@ def smtp_transport(settings) -> "callable[[EmailMessage], None]":
 
     Called once at app creation; tests never construct it.
     """
-    debug_smtp = settings.debug_smtp
     host = settings.postfix_host
     port = settings.postfix_port
+    forward_token = settings.postfix_forward_token
 
     def send_message(msg: EmailMessage) -> None:
+        msg["X-Relayer-Forward"] = forward_token
         log.debug(
             "smtp connect: host=%s port=%s from=%s to=%s subject=%r",
             host, port, msg["From"], msg["To"], msg["Subject"],
         )
         with smtplib.SMTP(host, port, timeout=10) as smtp:
-            if debug_smtp:
-                # Prints the raw SMTP conversation (EHLO/MAIL FROM/RCPT TO/DATA
-                # and the server's responses) to stderr, which shows up
-                # alongside the rest of the container's logs.
-                smtp.set_debuglevel(1)
             refused = smtp.send_message(msg)
             if refused:
                 # send_message only raises if ALL recipients are refused; a

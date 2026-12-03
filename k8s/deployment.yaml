@@ -42,7 +42,7 @@ spec:
               value: "INFO"   # set to "DEBUG" temporarily to trace /ingest auth + SMTP conversation
           envFrom:
             - secretRef:
-                name: relayer-secrets   # DB_PASSWORD, ADMIN_PASS, INGEST_TOKEN, SECRET_KEY
+                name: relayer-secrets   # DB_PASSWORD, ADMIN_PASS, INGEST_TOKEN, SECRET_KEY, POSTFIX_FORWARD_TOKEN
           readinessProbe:
             httpGet:
               path: /healthz

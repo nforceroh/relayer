@@ -51,6 +51,7 @@ services:
       DB_PASSWORD: relayerpass
       POSTFIX_HOST: mailhog
       POSTFIX_PORT: "1025"
+      POSTFIX_FORWARD_TOKEN: local-dev-forward-token-0123456789abcdef
       ADMIN_USER: admin
       ADMIN_PASS: admin
       INGEST_TOKEN: local-dev-token

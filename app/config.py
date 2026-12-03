@@ -10,6 +10,7 @@ Modules receive typed settings; none of them read os.environ directly.
 """
 
 import os
+import re
 from dataclasses import dataclass
 
 
@@ -34,6 +35,7 @@ class Settings:
     # Outbound mail
     postfix_host: str
     postfix_port: int
+    postfix_forward_token: str
     debug_smtp: bool
 
     @classmethod
@@ -50,8 +52,9 @@ class Settings:
             admin_user="admin",
             admin_pass="test-password",
             secret_key="test-secret",
-                postfix_host="postfix",
+            postfix_host="postfix",
             postfix_port=25,
+            postfix_forward_token="test-forward-token-0123456789abcdef012345",
             debug_smtp=False,
         )
         defaults.update(overrides)
@@ -73,6 +76,15 @@ def _int(name: str, default: str) -> int:
         raise ConfigError(f"environment variable {name} must be an integer, got {raw!r}")
 
 
+def _postfix_forward_token() -> str:
+    value = _require("POSTFIX_FORWARD_TOKEN")
+    if len(value) < 32 or not re.fullmatch(r"[A-Za-z0-9_-]+", value):
+        raise ConfigError(
+            "POSTFIX_FORWARD_TOKEN must be at least 32 letters, numbers, underscores, or hyphens"
+        )
+    return value
+
+
 def load() -> Settings:
     return Settings(
         db_host=os.environ.get("DB_HOST", "mariadb"),
@@ -86,5 +98,6 @@ def load() -> Settings:
         secret_key=os.environ.get("SECRET_KEY", "change-me-in-production"),
         postfix_host=os.environ.get("POSTFIX_HOST", "postfix"),
         postfix_port=_int("POSTFIX_PORT", "25"),
+        postfix_forward_token=_postfix_forward_token(),
         debug_smtp=os.environ.get("LOG_LEVEL", "INFO").upper() == "DEBUG",
     )
